@@ -18,7 +18,7 @@ on:
       gpu_driver:
         description: "GPU driver version"
         required: true
-        default: "r25p"
+        default: "r32p"
         type: choice
         options:
           - r25p
@@ -42,7 +42,7 @@ on:
       localversion:
         description: "CONFIG_LOCALVERSION value"
         required: true
-        default: "-ver.1.9.2-GA"
+        default: "-ver.2.0.1-GA"
       kernel_description:
         description: "description about what's new"
         required: false
@@ -52,9 +52,9 @@ env:
   # ── Global Editable Build Configuration ─────────────────────────────────────
   TOOLCHAIN_LINK: "${{ github.event.inputs.toolchain_link || 'https://github.com/ZyCromerZ/Clang/releases/download/14.0.6-20260619-release/Clang-14.0.6-20260619.tar.gz' }}"
   DEFCONFIG: "${{ github.event.inputs.defconfig || 'Noobie_SU_defconfig' }}"
-  GPU_DRIVER: "${{ github.event.inputs.gpu_driver || 'r25p' }}"
+  GPU_DRIVER: "${{ github.event.inputs.gpu_driver || 'r32p' }}"
   ksu: "${{ github.event.inputs.ksu || 'enabled' }}"
-  CONFIG_LOCALVERSION: "${{ github.event.inputs.localversion || '-ver.1.9.2-GA' }}"
+  CONFIG_LOCALVERSION: "${{ github.event.inputs.localversion || '-ver.2.0.1-GA' }}"
   ARCH: arm64
   SUBARCH: arm64
   DEFCONFIG_NAME: "${{ github.event.inputs.defconfig || 'Noobie_SU_defconfig' }}"
@@ -156,7 +156,7 @@ jobs:
         uses: ./.github/actions/ksu
         with:
           repository: "https://github.com/Baka-SU/BakaSU"
-          branch: "sync-up"
+          branch: "main"
 
       # ── Step 7: Build Kernel ────────────────────────────────────────────────
       - name: Build Kernel

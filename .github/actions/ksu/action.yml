@@ -10,7 +10,7 @@ inputs:
   branch:
     description: "Branch, tag, or commit to checkout"
     required: false
-    default: "sync-up"
+    default: "main"
 
   target-link:
     description: "Internal driver directory name inside drivers/"
