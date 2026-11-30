@@ -1985,6 +1985,10 @@ CONFIG_MTK_LOWMEM_HINT=y
 CONFIG_MTK_SSMR=y
 CONFIG_MTK_AMMS=y
 # CONFIG_DMAUSER_PAGES is not set
+# DMA-BUF heaps: /dev/dma_heap/mtk_mm for libhwui's JPEG path
+CONFIG_DMABUF_HEAPS=y
+# CONFIG_DMABUF_HEAPS_SYSTEM is not set
+CONFIG_DMABUF_HEAPS_MTK_MM=y
 
 #
 # Misc configs
