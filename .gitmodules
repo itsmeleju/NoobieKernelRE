@@ -2,3 +2,6 @@
 	path = NoMount
 	url = https://github.com/maxsteeel/nomount
 	branch = master
+[submodule "KernelSU"]
+	path = KernelSU
+	url = https://github.com/Baka-SU/BakaSU
