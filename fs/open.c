@@ -141,9 +141,6 @@ EXPORT_SYMBOL_GPL(vfs_truncate);
 static long do_sys_truncate(const char __user *pathname, loff_t length)
 {
 	unsigned int lookup_flags = LOOKUP_FOLLOW;
-#ifdef CONFIG_KSU_SUSFS
-	struct filename *fname = NULL;
-#endif
 	struct path path;
 	int error;
 
@@ -359,8 +356,6 @@ SYSCALL_DEFINE4(fallocate, int, fd, int, mode, loff_t, offset, loff_t, len)
 	}
 	return error;
 }
-
-
 /*
  * access() needs to use the real uid/gid, not the effective uid/gid.
  * We do this by temporarily clearing all FS-related capabilities and
@@ -383,10 +378,9 @@ SYSCALL_DEFINE3(faccessat, int, dfd, const char __user *, filename, int, mode)
 	struct vfsmount *mnt;
 	int res;
 	unsigned int lookup_flags = LOOKUP_FOLLOW;
-
 #ifdef CONFIG_KSU_SUSFS
-   struct filename *fname = NULL;
- #endif
+	struct filename *fname = NULL;
+#endif
 
 	if (mode & ~S_IRWXO)	/* where's F_OK, X_OK, W_OK, R_OK? */
 		return -EINVAL;
@@ -444,7 +438,7 @@ orig_flow:
 	res = filename_lookup(dfd, fname, lookup_flags, &path, NULL);
 	// no putname(fname) here as filename_lookup() has it done for us already;
 #else
-	res = user_path_at(dfd, filename, lookup_flags, &path); //DONT DELETE
+	res = user_path_at(dfd, filename, lookup_flags, &path);
 #endif
 	if (res)
 		goto out;

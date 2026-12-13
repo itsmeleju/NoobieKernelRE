@@ -58,7 +58,6 @@ extern const struct qstr susfs_fake_qstr_name;
 #ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT
 extern struct filename *susfs_open_redirect_spoof_do_sys_openat(struct inode *inode);
 #endif // #ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT
-
 /* [Feb-1997 T. Schoebel-Theuer]
  * Fundamental changes in the pathname lookup mechanisms (namei)
  * were necessary because of omirr.  The reason is that omirr needs
@@ -1709,7 +1708,6 @@ static struct dentry *lookup_real(struct inode *dir, struct dentry *dentry,
 		dput(dentry);
 		dentry = old;
 	}
-
 	return dentry;
 }
 
@@ -1720,23 +1718,20 @@ static struct dentry *__lookup_hash(const struct qstr *name,
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
 	bool found_sus_path = false;
 #endif // #ifdef CONFIG_KSU_SUSFS_SUS_PATH
-
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
 	if (dentry) {
 		return dentry;
 	}
 #else
-	if (dentry)
-		return dentry;
+	if (dentry) //DONT DELETE
+		return dentry;  //DONT DELETE
 #endif // #ifdef CONFIG_KSU_SUSFS_SUS_PATH
-
 	dentry = d_alloc(base, name);
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
 retry:
 #endif // #ifdef CONFIG_KSU_SUSFS_SUS_PATH
 	if (unlikely(!dentry))
 		return ERR_PTR(-ENOMEM);
-
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
 	dentry = lookup_real(base->d_inode, dentry, flags);
 
@@ -1763,7 +1758,7 @@ retry:
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
 	return dentry;
 #else
-	return lookup_real(base->d_inode, dentry, flags);
+	return lookup_real(base->d_inode, dentry, flags); //DONT DELETE
 #endif // #ifdef CONFIG_KSU_SUSFS_SUS_PATH
 }
 
@@ -2343,7 +2338,6 @@ static int link_path_walk(const char *name, struct nameidata *nd)
 		err = may_lookup(nd);
 		if (err)
 			return err;
-
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
 		{
 			struct dentry *dentry = nd->path.dentry;
@@ -2354,7 +2348,6 @@ static int link_path_walk(const char *name, struct nameidata *nd)
 			}
 		}
 #endif // #ifdef CONFIG_KSU_SUSFS_SUS_PATH
-
 		hash_len = hash_name(nd->path.dentry, name);
 
 		type = LAST_NORM;
@@ -2548,7 +2541,6 @@ static inline int lookup_last(struct nameidata *nd)
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
 	nd->state |= ND_STATE_LOOKUP_LAST;
 #endif // #ifdef CONFIG_KSU_SUSFS_SUS_PATH
-
 	nd->flags &= ~LOOKUP_PARENT;
 	return walk_component(nd, 0);
 }
@@ -2622,7 +2614,7 @@ static int path_lookupat(struct nameidata *nd, unsigned flags, struct path *path
 	return err;
 }
 
-static int filename_lookup(int dfd, struct filename *name, unsigned flags,
+int filename_lookup(int dfd, struct filename *name, unsigned flags,
 			   struct path *path, struct path *root)
 {
 	int retval;
@@ -3595,7 +3587,6 @@ static int do_last(struct nameidata *nd,
 	struct inode *inode;
 	struct path path;
 	int error;
-
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
 	nd->state |= ND_STATE_OPEN_LAST;
 #endif // #ifdef CONFIG_KSU_SUSFS_SUS_PATH
@@ -5209,11 +5200,9 @@ int readlink_copy(char __user *buffer, int buflen, const char *link)
 out:
 	return len;
 }
-
 #ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT
 extern int susfs_open_redirect_spoof_vfs_readlink(struct inode *inode, char __user *buffer, int buflen);
 #endif// #ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT
-
 /*
  * A helper for ->readlink().  This should be used *ONLY* for symlinks that
  * have ->get_link() not calling nd_jump_link().  Using (or not using) it
@@ -5264,7 +5253,6 @@ int vfs_readlink(struct dentry *dentry, char __user *buffer, int buflen)
 #ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT
 	int res;
 #endif// #ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT
-
 	if (unlikely(!(inode->i_opflags & IOP_DEFAULT_READLINK))) {
 		if (unlikely(inode->i_op->readlink))
 #ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT
@@ -5279,7 +5267,6 @@ int vfs_readlink(struct dentry *dentry, char __user *buffer, int buflen)
 #else
 			return inode->i_op->readlink(dentry, buffer, buflen);
 #endif// #ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT
-
 		if (!d_is_symlink(dentry))
 			return -EINVAL;
 

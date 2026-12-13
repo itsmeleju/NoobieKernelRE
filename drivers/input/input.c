@@ -390,7 +390,7 @@ static void input_handle_event(struct input_dev *dev,
 		ksu_handle_input_handle_event(&type, &code, &value);
 #endif
 
-if (disposition != INPUT_IGNORE_EVENT && type != EV_SYN)
+	if (disposition != INPUT_IGNORE_EVENT && type != EV_SYN)
 		add_input_randomness(type, code, value);
 
 	if ((disposition & INPUT_PASS_TO_DEVICE) && dev->event)

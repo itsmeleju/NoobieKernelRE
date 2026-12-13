@@ -337,7 +337,7 @@ index 0a89ea482b49..8b273499e3c9 100644
 +             int *flags);
 +extern int filename_lookup(int dfd, struct filename *name, unsigned flags,
 +				struct path *path, struct path *root);
- #endif
++#endif
  /*
   * access() needs to use the real uid/gid, not the effective uid/gid.
 @@ -378,9 +384,10 @@ long do_faccessat(int dfd, const char __user *filename, int mode)
