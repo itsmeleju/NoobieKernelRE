@@ -1,4 +1,4 @@
-name: NoobieThingZ Kernel Builder v3
+name: NoobieThingZ Kernel Builder v4.1
 
 on:
   workflow_dispatch:
@@ -11,18 +11,22 @@ on:
         description: "Kernel defconfig name"
         required: true
         default: "Noobie_SU_defconfig"
+      zip_name:
+        description: 'AK3 zip naming for easy kernel identifying'
+        required: false
+        default: ''
       gpu_driver:
         description: "GPU driver version"
         required: true
-        default: "r25p"
+        default: "r32p"
         type: choice
         options:
           - r25p
           - r32p
       nomount:
         description: "No-Mount Integration"
-        required: false
-        default: "disabled"
+        required: true
+        default: "enabled"
         type: choice
         options:
           - enabled
@@ -37,16 +41,20 @@ on:
           - disabled
       localversion:
         description: "CONFIG_LOCALVERSION value"
+        required: true
+        default: "-ver.2.0.1-GA"
+      kernel_description:
+        description: "description about what's new"
         required: false
-        default: "-ver.1.8-GA"
+        default: "testing new commit changes"
 
 env:
   # ── Global Editable Build Configuration ─────────────────────────────────────
   TOOLCHAIN_LINK: "${{ github.event.inputs.toolchain_link || 'https://github.com/ZyCromerZ/Clang/releases/download/14.0.6-20260619-release/Clang-14.0.6-20260619.tar.gz' }}"
   DEFCONFIG: "${{ github.event.inputs.defconfig || 'Noobie_SU_defconfig' }}"
-  GPU_DRIVER: "${{ github.event.inputs.gpu_driver || 'r25p' }}"
+  GPU_DRIVER: "${{ github.event.inputs.gpu_driver || 'r32p' }}"
   ksu: "${{ github.event.inputs.ksu || 'enabled' }}"
-  CONFIG_LOCALVERSION: "${{ github.event.inputs.localversion || '-ver.1.8-GA' }}"
+  CONFIG_LOCALVERSION: "${{ github.event.inputs.localversion || '-ver.2.0.1-GA' }}"
   ARCH: arm64
   SUBARCH: arm64
   DEFCONFIG_NAME: "${{ github.event.inputs.defconfig || 'Noobie_SU_defconfig' }}"
@@ -135,8 +143,8 @@ jobs:
           link: ${{ env.TOOLCHAIN_LINK }}
           install-dir: ${{ github.workspace }}/clang
           cache-hit: ${{ steps.cache-toolchain.outputs.cache-hit }}
-          
-      # ── Step 6.1: Setup Clang and Build Environment ───────────────────────────
+
+      # ── Step 6.1: Integrate NoMount ─────────────────────────────────────────
       - name: Integrate NoMount
         if: ${{ github.event.inputs.nomount == 'enabled' }}
         uses: ./.github/actions/nomount
@@ -147,8 +155,8 @@ jobs:
         id: ksu-setup
         uses: ./.github/actions/ksu
         with:
-          repository: "https://github.com/backslashxx/KernelSU"
-          branch: "master"
+          repository: "https://github.com/Baka-SU/BakaSU"
+          branch: "main"
 
       # ── Step 7: Build Kernel ────────────────────────────────────────────────
       - name: Build Kernel
@@ -224,11 +232,17 @@ jobs:
             echo "CONFIG_LOCALVERSION=\"${CONFIG_LOCALVERSION}\"" >> out/.config
           fi
 
-          # ── 7.3 Apply KSU Config
+          # ── 7.3 Apply KSU & NoMount Config
           if [ "${ksu}" = "enabled" ]; then
             echo "[*] Enabling CONFIG_KSU..."
             sed -i '/CONFIG_KSU=/d' out/.config
             echo "CONFIG_KSU=y" >> out/.config
+          fi
+
+          if [ "${{ github.event.inputs.nomount }}" = "enabled" ]; then
+            echo "[*] Enabling CONFIG_NOMOUNT..."
+            sed -i '/CONFIG_NOMOUNT=/d' out/.config
+            echo "CONFIG_NOMOUNT=y" >> out/.config
           fi
 
           # ── 7.4 Apply GPU Driver Option
@@ -303,21 +317,28 @@ jobs:
       - name: Build AnyKernel3 Flashable ZIP
         run: |
           echo "::group::Packaging Flashable Kernel ZIP"
-          BUILD_DATE=$(date +'%m%d-%H%M')
-          KERNEL_ZIP="NoobieKernelRE-GA-${BUILD_DATE}.zip"
+          if [ -z "${{ github.event.inputs.zip_name }}" ]; then
+            BUILD_DATE=$(date +'%m%d-%H%M')
+            KERNEL_ZIP="NoobieKernelRE-GA-${BUILD_DATE}.zip"
+          else
+            KERNEL_ZIP="${{ github.event.inputs.zip_name }}"
+          fi
 
           cd AnyKernel3
           zip -r9 "../${KERNEL_ZIP}" . -x "*.git*" -x "README.md" -x "*.zip" 2>&1 | tee -a ../build.log
           cd ..
 
           echo "KERNEL_ZIP=${KERNEL_ZIP}" >> $GITHUB_ENV
-          echo "ZIP_PATH=${GITHUB_WORKSPACE}/${KERNEL_ZIP}" >> $GITHUB_ENV
+          echo "Final Zip Name: ${KERNEL_ZIP}"
           echo "[✓] Packaged successfully: ${KERNEL_ZIP}"
           echo "::endgroup::"
 
       # ── Step 10: Extract Kernel Version & Step Summary ──────────────────────
       - name: Generate Build Metadata
         if: always()
+        env:
+          KERNEL_DESC: ${{ github.event.inputs.kernel_description || 'testing new commit changes' }}
+          NOMOUNT_STATE: ${{ github.event.inputs.nomount || 'disabled' }}
         run: |
           VERSION=$(grep -m1 '^VERSION =' Makefile 2>/dev/null | awk '{print $3}' || echo "N/A")
           PATCHLEVEL=$(grep -m1 '^PATCHLEVEL =' Makefile 2>/dev/null | awk '{print $3}' || echo "N/A")
@@ -325,14 +346,19 @@ jobs:
           EXTRAVERSION=$(grep -m1 '^EXTRAVERSION =' Makefile 2>/dev/null | awk '{print $3}' || echo "")
           KERNEL_FULL_VER="${VERSION}.${PATCHLEVEL}.${SUBLEVEL}${EXTRAVERSION}${CONFIG_LOCALVERSION}"
 
+          # Sanitize pipes/newlines in description so it doesn't break the Markdown table
+          SAFE_DESC=$(echo "${KERNEL_DESC}" | tr '\n' ' ' | sed 's/|/\\|/g')
+
           {
             echo "### Build Metadata"
             echo "| Parameter | Value |"
             echo "|---|---|"
             echo "| **Status** | \`${{ job.status }}\` |"
+            echo "| **Description** | ${SAFE_DESC} |"
             echo "| **Defconfig** | \`${DEFCONFIG}\` |"
             echo "| **GPU Driver** | \`${GPU_DRIVER}\` |"
             echo "| **KSU integrate** | \`${ksu}\` |"
+            echo "| **NoMount integrate** | \`${NOMOUNT_STATE}\` |"
             echo "| **Kernel Version** | \`${KERNEL_FULL_VER}\` |"
             echo "| **Output ZIP** | \`${KERNEL_ZIP:-N/A}\` |"
             echo "| **Telegram Channel** | [Bootloopzz](https://t.me/Bootloopzz) |"
