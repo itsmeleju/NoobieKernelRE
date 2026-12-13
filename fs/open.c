@@ -384,6 +384,9 @@ SYSCALL_DEFINE3(faccessat, int, dfd, const char __user *, filename, int, mode)
 	int res;
 	unsigned int lookup_flags = LOOKUP_FOLLOW;
 
+#ifdef CONFIG_KSU_SUSFS
+   struct filename *fname = NULL;
+ #endif
 
 	if (mode & ~S_IRWXO)	/* where's F_OK, X_OK, W_OK, R_OK? */
 		return -EINVAL;
@@ -441,7 +444,7 @@ orig_flow:
 	res = filename_lookup(dfd, fname, lookup_flags, &path, NULL);
 	// no putname(fname) here as filename_lookup() has it done for us already;
 #else
-	res = user_path_at(dfd, filename, lookup_flags, &path);
+	res = user_path_at(dfd, filename, lookup_flags, &path); //DONT DELETE
 #endif
 	if (res)
 		goto out;
@@ -1304,3 +1307,4 @@ int stream_open(struct inode *inode, struct file *filp)
 }
 
 EXPORT_SYMBOL(stream_open);
+
