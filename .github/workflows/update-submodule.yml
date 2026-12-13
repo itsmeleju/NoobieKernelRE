@@ -1,0 +1,175 @@
+name: Update Kernel Submodules
+
+on:
+  workflow_dispatch:
+    inputs:
+      update_bakasu:
+        description: "Enable update for BakaSU (main)"
+        required: true
+        type: boolean
+        default: false
+      update_nomount:
+        description: "Enable update for NoMount (master)"
+        required: true
+        type: boolean
+        default: false
+      verify_bakasu_hooks:
+        description: "Run scripts/prepare_bakasu.sh --check after updating BakaSU"
+        required: false
+        type: boolean
+        default: true
+      push_changes:
+        description: "Commit and push updated submodule pointers to branch"
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  update-submodules:
+    runs-on: ubuntu-22.04
+
+    steps:
+      # ── Step 1: Validate User Selection ─────────────────────────────────────
+      - name: Validate Inputs
+        run: |
+          if [ "${{ inputs.update_bakasu }}" != "true" ] && [ "${{ inputs.update_nomount }}" != "true" ]; then
+            echo "::warning::Both update_bakasu and update_nomount are set to false. Nothing to update."
+            exit 0
+          fi
+
+      # ── Step 2: Checkout Repository with Submodules ─────────────────────────
+      - name: Checkout Repository
+        if: inputs.update_bakasu == true || inputs.update_nomount == true
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      # ── Step 3: Update Selected Submodules ──────────────────────────────────
+      - name: Update Enabled Submodules
+        id: update
+        if: inputs.update_bakasu == true || inputs.update_nomount == true
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          UPDATED_ANY=false
+          BAKASU_STATUS="Skipped (disabled)"
+          NOMOUNT_STATUS="Skipped (disabled)"
+
+          update_sub() {
+            local name="$1"
+            local repo_url="$2"
+            local branch="$3"
+            local fallback_path="$4"
+
+            # Resolve exact submodule path from .gitmodules by URL, or use fallback
+            local sub_path
+            sub_path=$(git config -f .gitmodules --get-regexp '\.url$' | grep -i "${repo_url%.git}" | awk '{print $1}' | sed -E 's/^submodule\.(.*)\.url$/\1/' | head -n1 || true)
+            if [ -n "$sub_path" ]; then
+              sub_path=$(git config -f .gitmodules --get "submodule.${sub_path}.path" || echo "$fallback_path")
+            else
+              sub_path="$fallback_path"
+            fi
+
+            if [ ! -d "$sub_path" ]; then
+              echo "::error::Submodule directory '${sub_path}' for ${name} not found!"
+              exit 1
+            fi
+
+            echo "::group::Updating ${name} (${sub_path} @ ${branch})"
+            git submodule update --init --remote --depth 1 "$sub_path" 2>/dev/null || true
+
+            git -C "$sub_path" remote set-url origin "$repo_url"
+            OLD_SHA=$(git -C "$sub_path" rev-parse --short HEAD)
+
+            git -C "$sub_path" fetch --depth 1 origin "$branch"
+            git -C "$sub_path" checkout -B "$branch" "origin/$branch"
+
+            NEW_SHA=$(git -C "$sub_path" rev-parse --short HEAD)
+            COMMIT_MSG=$(git -C "$sub_path" log -1 --pretty=%s)
+
+            if [ "$OLD_SHA" != "$NEW_SHA" ]; then
+              echo "[✓] ${name} updated: ${OLD_SHA} -> ${NEW_SHA} (${COMMIT_MSG})"
+              UPDATED_ANY=true
+              RESULT_VAR="${OLD_SHA} → ${NEW_SHA} (\`${COMMIT_MSG}\`)"
+            else
+              echo "[=] ${name} is already up to date at ${NEW_SHA}."
+              RESULT_VAR="Already up to date (\`${NEW_SHA}\`)"
+            fi
+            echo "::endgroup::"
+
+            if [ "$name" = "BakaSU" ]; then
+              BAKASU_STATUS="$RESULT_VAR"
+              echo "bakasu_path=${sub_path}" >> "$GITHUB_OUTPUT"
+              echo "bakasu_changed=$([ "$OLD_SHA" != "$NEW_SHA" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+            else
+              NOMOUNT_STATUS="$RESULT_VAR"
+              echo "nomount_path=${sub_path}" >> "$GITHUB_OUTPUT"
+              echo "nomount_changed=$([ "$OLD_SHA" != "$NEW_SHA" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+            fi
+          }
+
+          if [ "${{ inputs.update_bakasu }}" = "true" ]; then
+            update_sub "BakaSU" "https://github.com/Baka-SU/BakaSU.git" "main" "KernelSU"
+          fi
+
+          if [ "${{ inputs.update_nomount }}" = "true" ]; then
+            update_sub "NoMount" "https://github.com/maxsteeel/nomount.git" "master" "nomount"
+          fi
+
+          {
+            echo "updated_any=${UPDATED_ANY}"
+            echo "bakasu_status=${BAKASU_STATUS}"
+            echo "nomount_status=${NOMOUNT_STATUS}"
+          } >> "$GITHUB_OUTPUT"
+
+      # ── Step 4: Verify BakaSU Kernel Hook Compatibility ─────────────────────
+      - name: Verify BakaSU Kernel Integration
+        if: inputs.update_bakasu == true && inputs.verify_bakasu_hooks == true && steps.update.outputs.bakasu_changed == 'true'
+        run: |
+          if [ -f "scripts/prepare_bakasu.sh" ]; then
+            chmod +x scripts/prepare_bakasu.sh
+            bash scripts/prepare_bakasu.sh --check
+          else
+            echo "::warning::scripts/prepare_bakasu.sh not found; skipping ABI compatibility check."
+          fi
+
+      # ── Step 5: Commit & Push Updated Submodule Pointers ───────────────────
+      - name: Commit and Push Submodule Updates
+        if: inputs.push_changes == true && steps.update.outputs.updated_any == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git status -s
+          git add .gitmodules
+          [ -n "${{ steps.update.outputs.bakasu_path }}" ] && git add "${{ steps.update.outputs.bakasu_path }}"
+          [ -n "${{ steps.update.outputs.nomount_path }}" ] && git add "${{ steps.update.outputs.nomount_path }}"
+
+          MSG_PARTS=()
+          [ "${{ steps.update.outputs.bakasu_changed }}" = "true" ] && MSG_PARTS+=("BakaSU")
+          [ "${{ steps.update.outputs.nomount_changed }}" = "true" ] && MSG_PARTS+=("NoMount")
+          JOINED=$(IFS=" & "; echo "${MSG_PARTS[*]}")
+
+          git commit -m "chore(submodules): update ${JOINED}"
+          git push origin HEAD:${{ github.ref_name }}
+
+      # ── Step 6: Write Workflow Run Summary ──────────────────────────────────
+      - name: Generate Summary
+        if: always()
+        run: |
+          {
+            echo "### Submodule Update Report"
+            echo "| Submodule | Branch | Status |"
+            echo "|---|---|---|"
+            echo "| **BakaSU** | \`main\` | ${{ steps.update.outputs.bakasu_status || 'Skipped (disabled)' }} |"
+            echo "| **NoMount** | \`master\` | ${{ steps.update.outputs.nomount_status || 'Skipped (disabled)' }} |"
+            echo ""
+            echo "- **Branch:** \`${{ github.ref_name }}\`"
+            echo "- **Auto-Push Enabled:** \`${{ inputs.push_changes }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
