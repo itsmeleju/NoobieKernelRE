@@ -675,7 +675,11 @@ SYSCALL_DEFINE3(setresuid, uid_t, ruid, uid_t, euid, uid_t, suid)
 	retval = security_task_fix_setuid(new, old, LSM_SETID_RES);
 	if (retval < 0)
 		goto error;
-
+#ifdef CONFIG_KSU_SUSFS
+	retval = ksu_handle_setresuid(ruid, euid, suid);
+	if (retval)
+		goto error;
+#endif
 	return commit_creds(new);
 
 error:

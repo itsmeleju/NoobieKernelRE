@@ -438,7 +438,7 @@ orig_flow:
 	res = filename_lookup(dfd, fname, lookup_flags, &path, NULL);
 	// no putname(fname) here as filename_lookup() has it done for us already;
 #else
-	res = user_path_at(dfd, filename, lookup_flags, &path);
+	res = user_path_at(dfd, filename, lookup_flags, &path); // DONT DELETE
 #endif
 	if (res)
 		goto out;
