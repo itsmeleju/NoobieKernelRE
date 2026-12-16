@@ -839,19 +839,10 @@ static void smap_gather_stats(struct vm_area_struct *vma,
 		.mm = vma->vm_mm,
 	};
 #ifdef CONFIG_KSU_SUSFS_SUS_MAP
-	if (vma->vm_file && SUSFS_IS_INODE_SUS_MAP(file_inode(vma->vm_file))) {
-		if (!rollup_mode) {
-			m_cache_vma(m, vma);
-			return 0;
-		}
-		if (!last_vma) {
-			m_cache_vma(m, vma);
-			return SEQ_SKIP;
-		}
-		goto skip_sus_map_walk;
-	}
-#endif
-	smaps_walk.private = mss;
+	if (vma->vm_file && SUSFS_IS_INODE_SUS_MAP(file_inode(vma->vm_file)))
+		return;
+#endif // #ifdef CONFIG_KSU_SUSFS_SUS_MAP
+smaps_walk.private = mss;
 
 #ifdef CONFIG_SHMEM
 	/* In case of smaps_rollup, reset the value from previous vma */
@@ -880,9 +871,6 @@ static void smap_gather_stats(struct vm_area_struct *vma,
 #endif
 	/* mmap_sem is held in m_start */
 	walk_page_vma(vma, &smaps_walk);
-#ifdef CONFIG_KSU_SUSFS_SUS_MAP
-skip_sus_map_walk:
-#endif
 }
 
 /* Show the contents common for smaps and smaps_rollup */
@@ -933,6 +921,13 @@ static int show_smap(struct seq_file *m, void *v)
 {
 	struct vm_area_struct *vma = v;
 	struct mem_size_stats mss;
+
+#ifdef CONFIG_KSU_SUSFS_SUS_MAP
+	if (vma->vm_file && SUSFS_IS_INODE_SUS_MAP(file_inode(vma->vm_file))) {
+		m_cache_vma(m, vma);
+		return 0;
+	}
+#endif // #ifdef CONFIG_KSU_SUSFS_SUS_MAP
 
 	memset(&mss, 0, sizeof(mss));
 
