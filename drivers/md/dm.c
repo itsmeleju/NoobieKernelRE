@@ -190,8 +190,7 @@ static int __init local_init(void)
 	if (r)
 		goto out_free_rq_cache;
 
-	deferred_remove_workqueue = alloc_workqueue("kdmremove",
-						    WQ_UNBOUND | WQ_MEM_RECLAIM, 1);
+	deferred_remove_workqueue = alloc_workqueue("kdmremove", WQ_UNBOUND, 1);
 	if (!deferred_remove_workqueue) {
 		r = -ENOMEM;
 		goto out_uevent_exit;
@@ -223,7 +222,6 @@ out_free_io_cache:
 
 static void local_exit(void)
 {
-	cancel_work_sync(&deferred_remove_work);
 	destroy_workqueue(deferred_remove_workqueue);
 
 	kmem_cache_destroy(_rq_cache);
@@ -336,8 +334,7 @@ static void dm_blk_close(struct gendisk *disk, fmode_t mode)
 		goto out;
 
 	if (atomic_dec_and_test(&md->open_count) &&
-	    test_bit(DMF_DEFERRED_REMOVE, &md->flags) &&
-	    !test_bit(DMF_FREEING, &md->flags))
+	    (test_bit(DMF_DEFERRED_REMOVE, &md->flags)))
 		queue_work(deferred_remove_workqueue, &deferred_remove_work);
 
 	dm_put(md);
