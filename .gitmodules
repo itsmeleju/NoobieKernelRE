@@ -1,7 +1,8 @@
 [submodule "NoMount"]
 	path = NoMount
-	url = https://github.com/maxsteeel/nomount
+	url = https://github.com/maxsteeel/nomount.git
 	branch = master
 [submodule "KernelSU"]
 	path = KernelSU
-	url = https://github.com/Baka-SU/BakaSU
+	url = https://github.com/Baka-SU/BakaSU.git
+	branch = main
